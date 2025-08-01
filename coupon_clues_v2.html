@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coupon Clues - Final Version</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Orbitron:wght@900&display=swap');
+
+        :root {
+            --background: #100c24;
+            --board-bg: #1a1438;
+            --tile-bg: #4a0d67;
+            --tile-hover: #6a1b9a;
+            --tile-disabled: #333;
+            --text-color: #f0f0f0;
+            --neon-pink: #ff00de;
+            --neon-blue: #00f7ff;
+            --correct-green: #00ff7f;
+            --incorrect-red: #ff3b3b;
+        }
+
+        body {
+            background-color: var(--background);
+            color: var(--text-color);
+            font-family: 'Press Start 2P', cursive;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            text-align: center;
+            padding: 20px;
+        }
+
+        h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 4rem;
+            color: #fff;
+            text-shadow: 0 0 5px #fff, 0 0 10px #fff, 0 0 20px var(--neon-pink), 0 0 35px var(--neon-pink), 0 0 40px var(--neon-pink);
+            margin-bottom: 20px;
+        }
+
+        #score-container {
+            font-size: 1.5rem;
+            margin-bottom: 30px;
+        }
+
+        #score {
+            color: var(--neon-blue);
+            font-size: 2rem;
+        }
+
+        #game-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            width: 100%;
+            max-width: 1200px;
+            background-color: var(--board-bg);
+            border: 4px solid var(--neon-blue);
+            padding: 15px;
+            box-shadow: 0 0 20px var(--neon-blue);
+        }
+
+        .category-header {
+            background-color: transparent;
+            color: var(--neon-pink);
+            font-size: 1rem;
+            padding: 15px 5px;
+            text-shadow: 0 0 5px var(--neon-pink);
+        }
+
+        .question-tile {
+            background-color: var(--tile-bg);
+            font-size: 2rem;
+            padding: 30px 10px;
+            cursor: pointer;
+            border: 2px solid var(--neon-blue);
+            transition: all 0.2s ease;
+            color: var(--neon-blue);
+        }
+
+        .question-tile:hover {
+            background-color: var(--tile-hover);
+            transform: scale(1.05);
+        }
+
+        .question-tile.disabled {
+            background-color: var(--tile-disabled);
+            color: #555;
+            cursor: not-allowed;
+            border-color: #444;
+        }
+        .question-tile.disabled:hover { transform: none; }
+
+        /* Question Modal */
+        #question-modal {
+            display: none; /* Hidden by default */
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.9);
+            z-index: 100;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        #question-card {
+            background-color: var(--board-bg);
+            border: 4px solid var(--neon-blue);
+            box-shadow: 0 0 20px var(--neon-blue);
+            padding: 40px;
+            width: 90%;
+            max-width: 1000px;
+        }
+
+        #question-text {
+            font-size: 1.5rem;
+            line-height: 1.6;
+            margin-bottom: 40px;
+            color: #fff;
+        }
+
+        #answers-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        .answer-btn {
+            background-color: var(--tile-bg);
+            border: 2px solid var(--neon-blue);
+            color: var(--text-color);
+            padding: 20px;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+
+        .answer-btn:hover { background-color: var(--tile-hover); }
+        .answer-btn.correct { background-color: var(--correct-green); border-color: var(--correct-green); color: #000; }
+        .answer-btn.incorrect { background-color: var(--incorrect-red); border-color: var(--incorrect-red); color: #000; }
+        .answer-btn:disabled { cursor: not-allowed; opacity: 0.7; }
+        .answer-btn.correct:disabled, .answer-btn.incorrect:disabled { opacity: 1; }
+
+        #result-container {
+            margin-top: 30px;
+            min-height: 80px;
+        }
+
+        #result-text { font-size: 2rem; }
+        #continue-btn {
+            display: none;
+            margin-top: 20px;
+            font-size: 1.2rem;
+            padding: 15px 30px;
+            background-color: var(--neon-pink);
+            color: #fff;
+            border: none;
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1>Coupon Clues</h1>
+    <div id="score-container">SCORE: <span id="score">0</span></div>
+
+    <div id="game-board"></div>
+
+    <div id="question-modal">
+        <div id="question-card">
+            <div id="question-text"></div>
+            <div id="answers-container"></div>
+            <div id="result-container">
+                <div id="result-text"></div>
+                <button id="continue-btn">Continue</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+
+        // --- REVISED & VERIFIED TRIVIA CONTENT ---
+        const gameData = {
+            categories: [
+                {
+                    name: "Acronym Alley",
+                    questions: [
+                        { q: "In MBS trading, 'TBA' stands for:", a: ["To-Be-Announced", "Total Bond Allocation", "Treasury Backed Asset", "Tranche-Based Amortization"], correct: 0, points: 100 },
+                        { q: "An MBS backed by commercial property loans instead of residential ones is known as a:", a: ["CMBS", "CDO", "ABS", "RMBS"], correct: 0, points: 200 },
+                        { q: "A 'PO' strip is a security that only receives which portion of mortgage payments, making it trade at a deep discount to par?", a: ["Pro-rata Only", "Partial Obligation", "Principal Only", "Premium Obligation"], correct: 2, points: 300 },
+                        { q: "The 'PSA Model' is the industry benchmark for measuring:", a: ["Probable Servicing Actions", "Portfolio Spread Adjustment", "Points and Fees", "Prepayment Speed"], correct: 3, points: 400 }
+                    ]
+                },
+                {
+                    name: "Risky Business",
+                    questions: [
+                        { q: "A sharp FALL in interest rates creates the most risk for which type of MBS?", a: ["Low-Coupon (Discount)", "High-Coupon (Premium)", "Floating-Rate", "Zero-Coupon"], correct: 1, points: 100 },
+                        { q: "The risk that homeowners will not prepay their mortgages as expected when rates rise is called:", a: ["Credit Risk", "Liquidity Risk", "Extension Risk", "Reinvestment Risk"], correct: 2, points: 200 },
+                        { q: "For a Non-Agency MBS, which underlying loan metric is the most critical indicator of credit risk?", a: ["The loan's coupon", "The borrower's FICO score", "The state where the property is located", "The loan's original term"], correct: 1, points: 300 },
+                        { q: "MBS are known for 'negative convexity', meaning their price appreciation is capped when rates fall due to:", a: ["Increased credit risk", "Rising prepayment risk", "Servicer advance obligations", "The actions of the Federal Reserve"], correct: 1, points: 400 }
+                    ]
+                },
+                {
+                    name: "Waterfall Wisdom",
+                    questions: [
+                        { q: "In a typical CMO structure, which tranche has the highest payment priority?", a: ["Mezzanine Tranche", "Equity Tranche", "Z-Tranche", "Senior Tranche"], correct: 3, points: 100 },
+                        { q: "Which tranche is the FIRST to absorb losses from loan defaults?", a: ["Senior Tranche", "Equity/Junior Tranche", "Interest Only (IO) Tranche", "Principal Only (PO) Tranche"], correct: 1, points: 200 },
+                        { q: "A 'PAC' tranche in a CMO is designed to offer protection against which two risks?", a: ["Credit & Liquidity Risk", "Interest & Currency Risk", "Prepayment & Extension Risk", "Servicer & Operational Risk"], correct: 2, points: 300 },
+                        { q: "The process of distributing payments from the mortgage pool to various tranches is called a:", a: ["Payment Cascade", "Funding Waterfall", "Capital Stack", "Amortization Schedule"], correct: 1, points: 400 }
+                    ]
+                },
+                {
+                    name: "Market Movers",
+                    questions: [
+                        { q: "A 'flight to quality' event typically causes spreads on which MBS to tighten (prices to rise)?", a: ["Non-Agency MBS", "Subprime MBS", "Government-Guaranteed MBS", "Jumbo MBS"], correct: 2, points: 100 },
+                        { q: "A 'flattening' yield curve, where long-term and short-term rates converge, generally does what to an MBS investor's outlook?", a: ["Makes it strongly positive", "Makes it strongly negative", "Signals a housing boom", "Reduces the incentive to hold long-duration assets"], correct: 3, points: 200 },
+                        { q: "A stronger-than-expected jobs report might cause MBS prices to fall due to fears of:", a: ["Higher Prepayments", "Economic Slowdown", "Fed Interest Rate Hikes", "Lower Consumer Spending"], correct: 2, points: 300 },
+                        { q: "The 'IO-PO spread' is a closely watched indicator of what market sentiment?", a: ["Credit default expectations", "Future Fed rate moves", "Prepayment speed expectations", "Foreign exchange risk"], correct: 2, points: 400 }
+                    ]
+                }
+            ]
+        };
+
+        const scoreEl = document.getElementById('score');
+        const gameBoardEl = document.getElementById('game-board');
+        const questionModalEl = document.getElementById('question-modal');
+        const questionTextEl = document.getElementById('question-text');
+        const answersContainerEl = document.getElementById('answers-container');
+        const resultTextEl = document.getElementById('result-text');
+        const continueBtnEl = document.getElementById('continue-btn');
+
+        let score = 0;
+        let questionsAnswered = 0;
+        
+        function initGame() {
+            score = 0;
+            questionsAnswered = 0;
+            scoreEl.textContent = score;
+            gameBoardEl.innerHTML = '';
+            
+            gameData.categories.forEach(cat => {
+                const catHeader = document.createElement('div');
+                catHeader.className = 'category-header';
+                catHeader.textContent = cat.name;
+                gameBoardEl.appendChild(catHeader);
+            });
+
+            for(let i=0; i<4; i++) {
+                for(let j=0; j<4; j++) {
+                    const q = gameData.categories[j].questions[i];
+                    const tile = document.createElement('div');
+                    tile.className = 'question-tile';
+                    tile.textContent = q.points;
+                    tile.dataset.catIndex = j;
+                    tile.dataset.qIndex = i;
+                    tile.addEventListener('click', handleTileClick);
+                    gameBoardEl.appendChild(tile);
+                }
+            }
+        }
+
+        function handleTileClick(e) {
+            const tile = e.target;
+            if (tile.classList.contains('disabled')) return;
+            
+            const { catIndex, qIndex } = tile.dataset;
+            showQuestion(parseInt(catIndex), parseInt(qIndex));
+            tile.classList.add('disabled');
+        }
+
+        function showQuestion(catIndex, qIndex) {
+            const questionData = gameData.categories[catIndex].questions[qIndex];
+            
+            questionTextEl.textContent = questionData.q;
+            answersContainerEl.innerHTML = '';
+            resultTextEl.textContent = '';
+            continueBtnEl.style.display = 'none';
+
+            questionData.a.forEach((answer, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'answer-btn';
+                btn.textContent = answer;
+                btn.addEventListener('click', () => selectAnswer(index, questionData));
+                answersContainerEl.appendChild(btn);
+            });
+
+            questionModalEl.style.display = 'flex';
+        }
+
+        function selectAnswer(selectedIndex, questionData) {
+            const answerButtons = answersContainerEl.querySelectorAll('.answer-btn');
+            answerButtons.forEach(btn => btn.disabled = true);
+
+            if (selectedIndex === questionData.correct) {
+                score += questionData.points;
+                resultTextEl.textContent = `CORRECT! +${questionData.points}`;
+                resultTextEl.style.color = 'var(--correct-green)';
+                answerButtons[selectedIndex].classList.add('correct');
+            } else {
+                score -= questionData.points;
+                resultTextEl.textContent = `INCORRECT! -${questionData.points}`;
+                resultTextEl.style.color = 'var(--incorrect-red)';
+                answerButtons[selectedIndex].classList.add('incorrect');
+                answerButtons[questionData.correct].classList.add('correct');
+            }
+            
+            scoreEl.textContent = score;
+            continueBtnEl.style.display = 'block';
+        }
+
+        continueBtnEl.addEventListener('click', () => {
+            questionModalEl.style.display = 'none';
+            questionsAnswered++;
+            if (questionsAnswered === 16) {
+                gameBoardEl.innerHTML = `<div style="grid-column: 1 / -1; font-size: 2rem; padding: 100px 0;">GAME OVER<br><br>FINAL SCORE: ${score}</div>`;
+            }
+        });
+
+        initGame();
+    });
+    </script>
+</body>
+</html>
+```
